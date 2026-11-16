@@ -1,0 +1,8 @@
+Package: local.sidekick.shell
+Name: Sidekick shell
+Version: 0.0.1
+Architecture: iphoneos-arm
+Description: Sidekick full-screen shell (probe) and sklaunch
+Maintainer: Sidekick
+Author: Sidekick
+Section: Utilities

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Sidekick</title>
+<!--
+  Sidekick, generation 4: one instrument (docs/DESIGN.md), on generation 3's fixed places.
+  Runs in the iPad shell: WebKit 600 (iOS 8.4.1), 768x1024 at 163 ppi, 512 MB. ES5 only.
+  Content sits on the canvas; only what a finger acts on is a key. Every region has one rectangle per orientation, written
+  in sk.css. All three destinations are always laid out (hidden ones are invisible, not removed). Lists are patched by
+  identity. Nothing moves under a finger. Motion: opacity and transform only, layers promoted only while they move.
+  Files: sk.css; js/base.js (link, state, touch, deferral, list patching, motion helpers, rest); js/frame.js (top bar,
+  destinations, the deck, panels, rest); js/home.js, js/music.js, js/desk.js, js/lights.js; js/audit.js (the iPad's own
+  geometry audit); js/motion.js (the frame-timing probe).
+-->
+<link rel="stylesheet" href="sk.css">
+<script>
+// Self-healing: if the page's own script fails to start (a half-written file, an error at load), reload in 8 s rather
+// than leaving the iPad on a dead page. base.js sets window.skAlive once every part has started.
+(function () { setTimeout(function () { if (!window.skAlive) location.reload(); }, 8000); })();
+</script>
+</head>
+<body>
+<div id="amb"><div class="al"></div><div class="al"></div></div>
+<div id="needglow"></div>
+<div id="top">
+  <div id="clk" class="num"></div><div id="date"></div>
+  <div id="status"><span id="health" class="hide"></span><span id="bat" class="hide"><span id="batg"><span id="batf"></span></span><span id="batn"></span><span id="batb" class="hide" aria-label="Charging"></span></span></div>
+</div>
+
+<div id="view">
+  <div id="home" class="surface">
+    <div class="col scroll"><div class="colin">
+      <div class="items"></div>
+      <div class="back"><div class="cap">Back to</div><div class="places"></div></div>
+    </div></div>
+    <div class="np">
+      <div class="art" data-go="music"></div>
+      <div class="tx" data-go="music"><div class="ti"></div><div class="ar ell"></div><div class="src ell"><span class="si"></span><span class="sn"></span></div></div>
+      <div class="tp"><div class="t1" role="button"></div><div class="tpp" role="button" aria-label="Play or pause"></div><div class="t2" role="button"></div></div>
+      <div class="bar"><div class="fl"></div></div>
+    </div>
+    <div class="lim"><div class="lt l1" role="button" aria-label="Claude's allowance: touch to read it again"></div><div class="lt l2" role="button" aria-label="Codex's allowance: touch to read it again"></div></div>
+  </div>
+  <div id="music" class="surface">
+    <div class="player"><div class="art"></div>
+      <div class="meta"><div class="ti"></div><div class="ar ell"></div><div class="ytk" role="button" aria-label="Go to YouTube Music on the PC"><span class="ai"></span><span class="sn">YouTube Music</span><span class="ex"></span></div></div>
+      <div class="pos"><div class="tr"><div class="fl"></div></div><span class="a"></span><span class="b"></span></div>
+      <div class="tp"><div class="t1" role="button"></div><div class="tpp" role="button" aria-label="Play or pause"></div><div class="t2" role="button"></div></div>
+      <div class="none"><div class="h"></div><div class="s"></div><span class="key wide hide" role="button">Open YouTube Music</span></div>
+    </div>
+    <div class="mseg segs"><i class="th"></i><div class="sg" data-tab="next" role="button">Up next</div><div class="sg" data-tab="picks" role="button">For you</div><div class="sg" data-tab="lists" role="button">Playlists</div></div>
+    <div class="openhd hide"><div class="bk key" role="button" aria-label="Back" data-icon="back"></div><div class="nm ell"></div><div class="sh key" role="button" aria-label="Shuffle" data-icon="shuffle"></div><div class="pa key fill" role="button"><span class="pg"></span>Play</div></div>
+    <div class="list scroll"></div>
+  </div>
+  <div id="desk" class="surface">
+    <div class="list scroll"><div class="dcols"><div class="ca"></div><div class="cb"></div></div></div>
+  </div>
+</div>
+
+<div id="shade"></div>
+<div class="sheet" id="sSound"><div class="hd"><span class="ht">Sound</span><div class="x" role="button" aria-label="Close" data-icon="close"></div></div><div class="body"></div></div>
+<div class="sheet" id="sLights"><div class="hd"><span class="ht">Lights</span><div class="sw big" role="button" aria-label="The room's lights on or off"><i></i></div><div class="x" role="button" aria-label="Close" data-icon="close"></div></div><div class="body"></div></div>
+<div class="sheet" id="sPick"><div class="hd"><span class="ht"></span><div class="x" role="button" aria-label="Close" data-icon="close"></div></div><div class="body"></div></div>
+
+<div id="deck">
+  <div id="apps"></div>
+  <div id="uDesk" class="key" role="button" aria-label="Show the desktop" data-icon="desktop"></div>
+  <div id="seg" class="segs"><i class="th"></i>
+    <div class="sg tab" id="tHome" role="button">Home<span class="badge hide"></span></div>
+    <div class="sg tab" id="tMusic" role="button">Music</div>
+    <div class="sg tab" id="tDesk" role="button">Desk</div>
+  </div>
+  <div id="snd" class="key" role="slider" aria-label="PC volume; touch for Sound"><div id="volfill"></div><div id="mute" role="button" aria-label="Mute the PC"></div><div id="outnm" class="ell"></div><div id="volnum"></div><div id="sndmic" class="gone" role="button" aria-label="Microphone"></div></div>
+  <div id="room" class="key"><div id="uLP" role="button" aria-label="The room's lights on or off" data-icon="bulb"></div><i class="dv"></i><div id="uLX" role="button" aria-label="Lights" data-icon="tune"></div></div>
+</div>
+
+<div id="say"><span></span></div>
+<div id="rest"><div id="restamb"><div class="al"></div><div class="al"></div></div><div id="restclock" class="num"></div><div id="restdate"></div><div id="reststat"></div><div id="restwait" class="hold"></div>
+  <div id="restplay"><div id="restart"></div><div id="restwords"><div id="resttitle"></div><div id="restsub" class="ell"></div><div id="restsrc" class="ell"><span class="si"></span><span class="sn"></span></div></div><div id="restpos"><div class="tr"><div class="fl"></div></div><span class="a num"></span><span class="b num"></span></div><div id="restpp" role="button" aria-label="Play or pause"></div></div>
+  <div id="restlight" class="key" role="button" aria-label="The room's lights on or off"><span class="g"></span><span class="t">Lights</span><span class="s"></span></div>
+</div>
+
+<script src="js/base.js"></script>
+<script src="js/frame.js"></script>
+<script src="js/home.js"></script>
+<script src="js/music.js"></script>
+<script src="js/desk.js"></script>
+<script src="js/lights.js"></script>
+<script src="js/audit.js"></script>
+<script src="js/motion.js"></script>
+<script>SK.start();</script>
+</body>
+</html>

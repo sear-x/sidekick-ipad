@@ -1,0 +1,526 @@
+/* Sidekick, generation 4: one instrument. iOS 8 WebKit: -webkit- prefixes, no grid, no CSS variables, no blur.
+   TOKENS (use only these; js/audit.js reports anything else that appears on the device)
+   colour   canvas #07090b · deck #0a0d10 · key #161c23 (pressed #1f2731) · selected #2b3440 · panel #12171d · hairline #1c232b
+            text #eceff2 · secondary #9aa5b1 · quiet #5d6874
+            amber #f5b544 (wants you; its surface #3d2c0d, its words #f0dcb4) · blue #4b8dff (you, your finger, where you are)
+            green #59d493 (sound now) · red #f16c72 (muted) · a light's own colour for lights · the art's tint (ambient only)
+   type     Avenir Next, 500 and 600 only: display 96 (rest clock 128) · title 28 · heading 22 · body 20 ·
+            secondary 17 · caption 15 (sentence case, never all-caps)
+   radius   20 panels and the amber card · 14 keys · 10 small art · 16 large art · circles only for transport and dots
+   kinds    CONTENT (text, art, icons, meters) sits on the canvas, never boxed. KEYS (anything touched as a control) are one
+            object: #161c23, radius 14, pressed one step lighter. Rows are touchable content: no box; pressed shows the key
+            surface under them.
+   icons    one family (SK.icon): 24-unit box, 2-unit round strokes, 26 px in a key
+   GEOMETRY every region has one rectangle per orientation, here and only here (orientation queries; no script positions).
+   MOTION   opacity and transform only. .mv carries a transition and promotes a layer only while something moves. */
+html, body { margin:0; height:100%; background:#07090b; color:#eceff2; font-family:"Avenir Next","Helvetica Neue",sans-serif; font-weight:500;
+  -webkit-user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:rgba(0,0,0,0); overflow:hidden; -webkit-text-size-adjust:none; }
+.num { font-weight:600; -webkit-font-feature-settings:"tnum"; }
+.cap { font-size:15px; line-height:20px; font-weight:600; color:#9aa5b1; }
+.hide { display:none !important; }
+.gone { visibility:hidden !important; }
+.ell { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ic { display:block; width:26px; height:26px; position:absolute; left:50%; top:50%; margin:-13px 0 0 -13px; pointer-events:none; }
+/* a glyph is never the touch's target: a key whose glyph is redrawn under the finger (mute, the microphone, play / pause)
+   still gets its lift (a lift goes to the node the touch began on; a removed node passes it to no one) */
+.busy { opacity:.55; }
+.fail { box-shadow:inset 0 0 0 400px rgba(154,165,177,.3) !important; }
+.off { opacity:.3; }
+@-webkit-keyframes arrive { from { opacity:0; } to { opacity:1; } }
+.in { -webkit-animation:arrive .24s ease-out; }
+.scroll { overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch; }
+
+/* ================================================================ keys: the one object a finger acts on */
+.key { position:absolute; width:64px; height:64px; border-radius:14px; background:#161c23; color:#eceff2; -webkit-box-sizing:border-box; }
+.key.down, .row.down, .wr.down, .song.down, .pl.down, .opt.down { background:#1f2731; }
+.key.fill { background:#eceff2; color:#07090b; } .key.fill.down { background:#c9cfd6; }
+.key.wide { position:relative; display:inline-block; width:auto; height:56px; line-height:56px; padding:0 22px; font-size:17px; font-weight:600; white-space:nowrap; }
+.segs { position:absolute; height:64px; border-radius:14px; background:#161c23; }
+.segs .th { position:absolute; left:0; top:0; bottom:0; width:33.333%; border:4px solid transparent; -webkit-box-sizing:border-box; border-radius:14px; background:#2b3440; -webkit-background-clip:padding-box; }
+/* the selection's slide runs only while SK.MOTION.seg is on (frame.js sets .anim on the segment for that change) */
+.segs.anim .th { -webkit-transform:translateZ(0); -webkit-transition:-webkit-transform .2s cubic-bezier(.2,.8,.2,1); }
+.segs.anim .th.p1 { -webkit-transform:translate3d(100%,0,0); } .segs.anim .th.p2 { -webkit-transform:translate3d(200%,0,0); }
+.segs .th.p1 { -webkit-transform:translate(100%,0); } .segs .th.p2 { -webkit-transform:translate(200%,0); }
+.segs .sg { position:absolute; top:0; height:64px; width:33.333%; line-height:64px; text-align:center; font-size:17px; font-weight:600; color:#9aa5b1; white-space:nowrap; }
+.segs .sg.cur { color:#eceff2; }
+.segs .sg:nth-of-type(1) { left:0; } .segs .sg:nth-of-type(2) { left:33.333%; } .segs .sg:nth-of-type(3) { left:66.667%; }
+.tp { position:absolute; height:72px; width:224px; }
+.tp > div { position:absolute; top:8px; width:56px; height:56px; border-radius:28px; color:#eceff2; background:#161c23; }
+.tp > div.down { background:#1f2731; }
+.tp > .t1 { left:0; } .tp > .t2 { right:0; }
+.tp > .tpp { left:76px; top:0; width:72px; height:72px; border-radius:36px; background:#eceff2; color:#07090b; }
+.tp > .tpp.down { background:#c9cfd6; }
+.tp > .tpp .ic { width:32px; height:32px; margin:-16px 0 0 -16px; }
+.tp > .tpp.playing { background:#59d493; }
+.tp .ic { width:28px; height:28px; margin:-14px 0 0 -14px; }
+.empty { padding:40px 20px; text-align:center; }
+.empty .g { position:relative; height:32px; color:#5d6874; } .empty .g .ic { width:32px; height:32px; margin:-16px 0 0 -16px; }
+.empty .l { margin-top:12px; font-size:17px; line-height:24px; color:#9aa5b1; }
+.empty .key { margin-top:20px; }
+.msg { padding:24px 20px; font-size:17px; line-height:24px; color:#9aa5b1; }
+.appic { position:relative; display:block; overflow:hidden; border-radius:10px; }
+.appic img { position:absolute; left:0; top:0; width:100%; height:100%; }
+.appic b { display:block; width:100%; height:100%; background:#161c23; color:#5d6874; text-align:center; font-weight:600; }
+/* an art box with no picture: a quiet glyph on the canvas, not a blank block (base.js img: class noart) */
+.ph { position:absolute; left:0; top:0; width:100%; height:100%; color:#5d6874; display:none; }
+.ph .ic { width:36%; height:36%; margin:-18% 0 0 -18%; }
+.noart { background:transparent !important; } .noart .ph { display:block; }
+/* a picture in its own shape (base.js shape): no square backing around it; its own corners */
+.shaped { background:transparent !important; } .shaped img { border-radius:8px; }
+.art.noart:after, #restart.noart:after { content:""; position:absolute; left:0; top:0; right:0; bottom:0; border:2px solid #1c232b; border-radius:inherit; }
+
+/* motion: the start states; .mv is the moving state (transition + its own layer, removed when it ends) */
+.mv { -webkit-transform:translateZ(0); -webkit-transition:opacity .2s cubic-bezier(.2,.8,.2,1), -webkit-transform .2s cubic-bezier(.2,.8,.2,1); }
+.fromR { opacity:0; -webkit-transform:translate(16px,0); } .fromL { opacity:0; -webkit-transform:translate(-16px,0); }
+.swap { opacity:0; -webkit-transform:translate(0,8px); }
+.fade0 { opacity:0; }
+
+/* ================================================================ the canvas: ambient colour of the music, a warm top edge while he is wanted */
+/* the colour field: one gradient in the song's colour, on every destination; faded by opacity only (a level change 700 ms, a colour change 1 s, ease-in-out), so a
+   song change, a pause and a stop are continuous, never a cut */
+#amb, #restamb { position:absolute; left:0; right:0; top:0; bottom:0; z-index:0; overflow:hidden; }
+#amb .al, #restamb .al { position:absolute; left:0; right:0; top:0; bottom:0; opacity:0; -webkit-transform:translateZ(0); -webkit-transition:opacity .7s cubic-bezier(.4,0,.2,1); }
+/* SK.MOTION.field 'steps': the fade is stepped by script (frame.js Field), no transition */
+#amb.steps .al, #restamb.steps .al { -webkit-transition:none; }
+#needglow { position:absolute; left:0; right:0; top:0; height:120px; z-index:4; pointer-events:none; opacity:0; background:-webkit-linear-gradient(top, rgba(245,181,68,.18), rgba(245,181,68,0)); }
+#needglow.on { opacity:1; }
+#needglow.mv { -webkit-transition:opacity .4s linear; }
+
+/* ================================================================ top bar */
+#top { position:absolute; left:0; right:0; top:0; height:52px; z-index:2; }
+#clk { position:absolute; left:20px; top:13px; font-size:22px; line-height:28px; padding:14px 16px 14px 20px; margin:-14px 0 0 -20px; }
+#date { position:absolute; left:92px; top:17px; font-size:17px; line-height:22px; color:#9aa5b1; }
+#status { position:absolute; right:20px; top:15px; height:24px; line-height:24px; font-size:15px; font-weight:600; color:#9aa5b1; white-space:nowrap; }
+#health { margin-right:18px; }
+#batg { display:inline-block; vertical-align:middle; position:relative; width:22px; height:10px; margin:-3px 8px 0 0; border:2px solid #5d6874; border-radius:3px; }
+#batg:after { content:""; position:absolute; right:-5px; top:3px; width:2px; height:4px; background:#5d6874; }
+#batf { position:absolute; left:1px; top:1px; bottom:1px; width:0; background:#9aa5b1; }
+#bat { color:#9aa5b1; }
+/* charging, or full while plugged in: a small bolt beside the figure (no words) */
+#batb { display:inline-block; vertical-align:middle; position:relative; width:14px; height:14px; margin:-3px 0 0 4px; }
+#batb .ic { width:14px; height:14px; margin:-7px 0 0 -7px; }
+#bat.low { color:#f5b544; } #bat.low #batg { border-color:#f5b544; } #bat.low #batg:after, #bat.low #batf { background:#f5b544; }
+
+/* ================================================================ the destinations and the deck meet at a crisp edge */
+#view { position:absolute; left:0; right:0; top:52px; bottom:168px; overflow:hidden; z-index:1; }
+.surface { position:absolute; left:0; right:0; top:0; bottom:0; visibility:hidden; }
+.surface.on { visibility:visible; }
+#view.lay3 .surface { -webkit-transform:translateZ(0); }   /* motion probe only: each destination on its own layer */
+/* motion probe only: every destination painted on its own layer all the time, the hidden ones at opacity 0 (a switch is
+   then a compositing change, not a repaint of the destination) */
+#view.olay .surface { visibility:visible; opacity:0; -webkit-transform:translateZ(0); pointer-events:none; }
+#view.olay .surface.on { opacity:1; pointer-events:auto; }
+#deck { position:absolute; left:0; right:0; bottom:0; height:168px; background:#0a0d10; border-top:1px solid #1c232b; -webkit-box-sizing:border-box; z-index:3; }
+/* row 1: the PC. The launcher from the left, Show desktop at the right end */
+#apps { position:absolute; left:10px; right:96px; top:11px; height:64px; white-space:nowrap; overflow:hidden; font-size:0; }
+.dk { display:inline-block; vertical-align:top; position:relative; width:64px; height:64px; margin-right:4px; border-radius:14px; }
+.dk.down { background:#161c23; }
+.dk .appic { position:absolute; left:10px; top:6px; width:44px; height:44px; }
+.dk .appic b { font-size:20px; line-height:44px; }
+.dk .nb { position:absolute; left:38px; top:0; width:20px; height:20px; border-radius:10px; background:#eceff2; color:#07090b; box-shadow:0 0 0 2px #0a0d10; }
+.dk .nb .ic { width:14px; height:14px; margin:-7px 0 0 -7px; }
+.dk i { position:absolute; top:55px; left:29px; width:6px; height:6px; border-radius:3px; background:#5d6874; display:none; }
+.dk.open i.a { display:block; }
+.dk.many i.a { left:24px; } .dk.many i.b { display:block; left:34px; }
+.dk.mini i { background:transparent; border:2px solid #5d6874; width:2px; height:2px; }
+.dk.front i.a { display:block; left:22px; width:20px; height:4px; top:56px; border-radius:2px; border:0; background:#4b8dff; }
+.dk.front i.b { display:none; }
+#uDesk { right:20px; top:11px; }
+/* row 2: the room and the sound */
+#seg { left:20px; top:87px; width:276px; }
+.tab .badge { display:inline-block; vertical-align:top; margin:21px 0 0 6px; min-width:22px; height:22px; line-height:22px; padding:0 6px; border-radius:11px; background:#f5b544; color:#07090b; font-size:15px; font-weight:600; -webkit-box-sizing:border-box; }
+#snd { left:308px; right:160px; top:87px; width:auto; overflow:hidden; }
+#volfill { position:absolute; left:0; top:0; bottom:0; width:0; background:#2b3440; }
+#snd.drag #volfill { background:#4b8dff; }
+#snd.muted #volfill { background:#3a1a1d; }
+#mute { position:absolute; left:0; top:0; width:56px; height:64px; color:#eceff2; }
+#mute.down { background:rgba(255,255,255,.08); }
+#snd.muted #mute, #snd.muted #volnum { color:#f16c72; }
+#outnm { position:absolute; left:56px; right:56px; top:0; line-height:64px; font-size:17px; color:#eceff2; }
+#volnum { position:absolute; right:16px; top:0; line-height:64px; font-size:17px; font-weight:600; color:#eceff2; }
+#snd.mic #outnm { right:108px; } #snd.mic #volnum { right:68px; }
+#sndmic { position:absolute; right:0; top:0; width:60px; height:64px; }
+#sndmic.muted { color:#f16c72; } #sndmic.live { color:#59d493; }
+#sndmic.down { background:rgba(255,255,255,.08); }
+#room { right:20px; top:87px; width:128px; }
+#uLP, #uLX { position:absolute; top:0; width:64px; height:64px; border-radius:14px; color:#9aa5b1; }
+#uLP { left:0; } #uLX { right:0; }
+#uLP.down, #uLX.down { background:#1f2731; }
+#uLP.lit { color:#eceff2; }
+#room .dv { position:absolute; left:63px; top:16px; width:1px; height:32px; background:#2b3440; }
+#room.dead #uLP { opacity:.3; }
+
+/* ================================================================ panels rise from the deck */
+#shade { position:absolute; left:0; right:0; top:0; bottom:168px; background:rgba(0,0,0,.5); z-index:8; display:none; opacity:1; }
+#shade.on { display:block; }
+#shade.mv { -webkit-transition:opacity .22s linear; }
+.sheet { position:absolute; left:8px; right:8px; bottom:168px; border-radius:20px 20px 0 0; background:#12171d; z-index:9; display:none; overflow:hidden; }
+.sheet.on { display:block; }
+.sheet.mv { -webkit-transition:opacity .22s cubic-bezier(.2,.8,.2,1), -webkit-transform .22s cubic-bezier(.2,.8,.2,1); }
+.sheet.mv.cl { -webkit-transition-duration:.16s; }
+.sheet.out { opacity:0; -webkit-transform:translate(0,24px); }
+.sheet.outO { opacity:0; } .sheet.outT { -webkit-transform:translate3d(0,24px,0); }
+.sheet.lay { -webkit-transform:translateZ(0); } .sheet.lay.outT { -webkit-transform:translate3d(0,24px,0); }
+.sheet .hd { position:relative; height:72px; }
+.sheet .ht { position:absolute; left:24px; right:160px; top:22px; font-size:22px; line-height:28px; font-weight:600; color:#eceff2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.sheet .x { position:absolute; right:8px; top:8px; width:56px; height:56px; border-radius:14px; color:#9aa5b1; }
+.sheet .x.down { background:#1f2731; }
+.sheet .body { max-height:600px; padding:0 16px 20px; -webkit-box-sizing:border-box; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+.hair { height:1px; margin:12px 8px; background:#1c232b; }
+/* a choice: glyph, name, what else is true; the current one white with a green check */
+.opt { position:relative; height:64px; padding:0 56px 0 56px; border-radius:14px; display:-webkit-flex; -webkit-align-items:center; color:#9aa5b1; font-size:20px; }
+.opt .g { position:absolute; left:12px; top:16px; width:32px; height:32px; }
+.opt .t { -webkit-flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.opt .s { -webkit-flex:none; margin-left:12px; font-size:17px; color:#9aa5b1; white-space:nowrap; }
+.opt .s .ic { position:relative; display:inline-block; left:auto; top:auto; margin:-3px 6px 0 0; vertical-align:middle; width:22px; height:22px; }
+.opt .ck { position:absolute; right:12px; top:16px; width:32px; height:32px; color:#59d493; }
+.opt.cur { color:#eceff2; }
+.opt .sub { display:block; font-size:15px; line-height:20px; color:#9aa5b1; }
+.opt .t2 { -webkit-flex:1; min-width:0; }
+.opt .t2 .t { display:block; }
+.opt.min .t { color:#9aa5b1; }
+/* a switch: on is lit (the light's own colour for lights, white otherwise), off is quiet */
+.sw { position:absolute; width:72px; height:56px; }
+.sw i { position:absolute; left:8px; top:12px; width:56px; height:32px; border-radius:16px; background:#2b3440; }
+.sw i:after { content:""; position:absolute; left:4px; top:4px; width:24px; height:24px; border-radius:12px; background:#9aa5b1; -webkit-transition:-webkit-transform .2s cubic-bezier(.2,.8,.2,1); }
+.sw.on i { background:#eceff2; } .sw.on i:after { background:#07090b; -webkit-transform:translate(24px,0); }
+.sw.dead { opacity:.3; }
+.opt .sw { right:0; top:4px; }
+#sLights .hd .sw { right:72px; top:8px; }
+
+/* sliders and strips: previewed under the finger, sent on lift */
+.slide { position:relative; height:56px; margin-bottom:8px; border-radius:14px; background:#161c23; overflow:hidden; }
+.slide .fl { position:absolute; left:0; top:0; bottom:0; width:0; background:#2b3440; }
+.slide.drag .fl { background:#4b8dff; }
+.slide .lb { position:absolute; left:8px; top:0; width:40px; height:56px; color:#eceff2; }
+.slide .lv { position:absolute; right:18px; top:0; line-height:56px; font-size:17px; font-weight:600; color:#eceff2; }
+.wrow { position:relative; height:56px; margin-bottom:8px; padding-left:104px; }
+.wrow .key { left:0; top:0; width:96px; height:56px; line-height:56px; text-align:center; font-size:17px; font-weight:600; }
+.wrow .key.cur { background:#2b3440; }
+.strip { position:relative; height:56px; border-radius:14px; }
+.strip.white { background:-webkit-linear-gradient(left, #ffb15c, #ffd9a8 25%, #fff1df 55%, #f4f3f0 75%, #dfe8ff); }
+.strip.hue { margin-bottom:8px; background:-webkit-linear-gradient(left, #ff0000, #ffff00 16.7%, #00ff00 33.3%, #00ffff 50%, #0000ff 66.7%, #ff00ff 83.3%, #ff0000); }
+.strip .mk { position:absolute; top:-4px; bottom:-4px; left:0; width:8px; margin-left:-4px; border-radius:4px; background:#fff; box-shadow:0 0 0 2px #07090b; display:none; }
+.strip .mk.on { display:block; }
+.lone { position:relative; height:64px; margin-bottom:8px; }
+.lone .sw { left:-4px; top:4px; }
+.lone .t { position:absolute; left:76px; width:30%; top:0; line-height:64px; font-size:20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:#eceff2; }
+.lone .slide { position:absolute; left:42%; right:0; top:4px; margin:0; }
+.lone.offl .slide .fl { background:#1f2731; } .lone.offl .slide .lv { color:#9aa5b1; } .lone.offl .t { color:#9aa5b1; }
+/* a light that does not answer: its controls dim, its words stay legible */
+.lone.dead .t { color:#9aa5b1; }
+.lnote { padding:0 4px 8px; font-size:15px; line-height:20px; color:#9aa5b1; }
+.lfoot { position:relative; height:56px; }
+.lfoot .lk { position:absolute; right:0; top:0; height:56px; line-height:56px; padding:0 12px; font-size:15px; font-weight:600; color:#9aa5b1; border-radius:14px; }
+.lfoot .lk.down { background:#1f2731; }
+.ask { padding:4px 4px 12px; } .ask .q { font-size:17px; line-height:24px; margin-bottom:10px; } .ask .key { margin:0 8px 8px 0; }
+
+#say { position:absolute; left:24px; right:24px; bottom:184px; text-align:center; z-index:25; display:none; }
+#say.show { display:block; } #say span { display:inline-block; max-width:100%; background:#2b3440; color:#eceff2; border-radius:14px; padding:10px 18px; font-size:17px; line-height:24px; -webkit-box-sizing:border-box; }
+
+/* ================================================================ Home: attention, the player, usage (portrait: top to bottom) */
+#home .col { position:absolute; left:20px; right:20px; top:8px; bottom:324px; }
+#home .colin { min-height:100%; display:-webkit-flex; -webkit-flex-direction:column; }
+#home .items { -webkit-flex:none; }
+#home .back { -webkit-flex:none; padding:16px 0 8px; }
+#home .back .cap { padding:0 12px 4px; }
+/* the player is Home's focal object (large art, title); usage is one quiet strip under it */
+#home .np { position:absolute; left:20px; right:20px; bottom:72px; height:248px; }
+#home .lim { position:absolute; left:20px; right:20px; bottom:12px; height:56px; border-radius:14px; }
+#home .lim .lt.down { background:#161c23; border-radius:14px; }
+
+/* the attention column: the amber card (needs him) is the only filled thing; the rest are rows on the canvas */
+/* 2+ waiting: one caption above the amber cards says it once (the cards then carry only the name and the question) */
+#home .needcap { height:28px; line-height:28px; padding:0 4px; }
+.card { position:relative; margin-bottom:8px; padding:16px 20px; border-radius:20px; background:#3d2c0d; }
+.card.down { background:#4a3611; }
+.card .nm { font-size:22px; line-height:28px; font-weight:600; color:#eceff2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.card .pj { font-size:17px; line-height:22px; color:#f0dcb4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.card .q { margin-top:6px; font-size:17px; line-height:22px; color:#f0dcb4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.items.tight .card { padding:0 20px; height:64px; display:-webkit-flex; -webkit-align-items:center; }
+.items.tight .card .nm { -webkit-flex:0 0 auto; max-width:100%; min-width:0; font-size:20px; }
+.items.tight .card .pj { display:none; }
+.items.tight .card .q { -webkit-flex:1 1 auto; min-width:0; margin:0 0 0 12px; }
+.row { position:relative; height:56px; padding:0 12px 0 48px; border-radius:14px; display:-webkit-flex; -webkit-align-items:center; font-size:20px; color:#eceff2; }
+/* the identity (a device, a job) keeps its width; the explanation beside it shrinks and ellipsizes first */
+.row .tt { -webkit-flex:0 0 auto; max-width:100%; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; -webkit-box-sizing:border-box; }
+.row .st { -webkit-flex:0 1 auto; min-width:0; margin-left:auto; padding-left:16px; font-size:17px; color:#9aa5b1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.row .g { position:absolute; left:12px; top:16px; width:24px; height:24px; color:#9aa5b1; }
+.row .g .ic { width:24px; height:24px; margin:-12px 0 0 -12px; }
+.row .dot { position:absolute; left:20px; top:24px; width:8px; height:8px; border-radius:4px; background:#9aa5b1; }
+/* working: a steady dot (no pulse: working asks nothing of the user) */
+.row.done .g { color:#eceff2; }
+.row.quiet, .row.seen, .row.asked { color:#9aa5b1; }
+.row.asked .dot { background:#f5b544; }
+.row.more { color:#9aa5b1; font-size:17px; }
+.row.nt { padding-right:56px; }
+.row.nt .x { position:absolute; right:0; top:0; width:56px; height:56px; color:#9aa5b1; }
+.row.nt .x .ic { width:22px; height:22px; margin:-11px 0 0 -11px; }
+.row.warn .g { color:#f5b544; }
+.pl { position:relative; height:56px; padding:0 12px 0 48px; border-radius:14px; display:-webkit-flex; -webkit-align-items:center; }
+.pl .appic { position:absolute; left:12px; top:14px; width:28px; height:28px; border-radius:8px; }
+.pl .appic b { font-size:15px; line-height:28px; }
+.pl .t { -webkit-flex:1; min-width:0; font-size:20px; color:#eceff2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pl .a { -webkit-flex:none; margin-left:16px; font-size:17px; color:#9aa5b1; }
+
+/* the player: content on the ambient colour, no box */
+#home .np .art { position:absolute; left:0; top:8px; width:176px; height:176px; border-radius:16px; background:#161c23; overflow:hidden; }
+.art img { position:absolute; left:0; top:0; display:block; width:100%; height:100%; }
+.art img.mv { -webkit-transition:opacity .3s linear; }
+#home .np .tx { position:absolute; left:200px; right:0; top:4px; height:128px; }
+/* the title may take two lines (then the artist and source move down inside the same fixed rectangle) */
+#home .np .ti { font-size:28px; line-height:34px; max-height:68px; font-weight:600; color:#eceff2; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; word-wrap:break-word; }
+#home .np .ar { font-size:20px; line-height:28px; color:#9aa5b1; }
+#home .np .src { margin-top:8px; height:20px; font-size:15px; line-height:20px; color:#5d6874; }
+#home .np .si { display:inline-block; vertical-align:top; width:20px; height:20px; margin-right:8px; position:relative; border-radius:5px; overflow:hidden; }
+#home .np .si img { width:20px; height:20px; display:block; }
+#home .np .si.hide + .sn { margin-left:0; }
+#home .np.playing .src { color:#9aa5b1; }
+#home .np .tp { left:200px; top:172px; }
+/* nothing playing: no art box and no key (Music is right below in the deck): "Nothing playing" in quiet words, in the
+   player's place */
+#home .np.none .art, #home .np.none .tp, #home .np.none .ar, #home .np.none .src { visibility:hidden; }
+#home .np.none .tx { left:0; top:94px; height:28px; }
+#home .np.none .ti { font-size:20px; line-height:28px; color:#9aa5b1; font-weight:500; }
+/* the song's progress belongs to the song: under its words, in the text column, with air before the transport */
+#home .np .bar { position:absolute; left:200px; right:0; top:148px; height:3px; border-radius:2px; background:#1c232b; overflow:hidden; }
+/* wide art (a video): the player recomposes around a 16:9 slot aligned with the title, so the picture is not a small
+   strip in a square and the words line up with it (on a song change only; never under a finger) */
+#home .np.artwide .art { width:256px; height:144px; }
+#home .np.artwide .tx, #home .np.artwide .tp, #home .np.artwide .bar { left:280px; }
+#home .np .fl, #music .pos .fl { position:absolute; left:0; top:0; bottom:0; width:100%; background:#9aa5b1; -webkit-transform-origin:0 0; -webkit-transform:scale(0,1); }
+#home .np.playing .fl { background:#59d493; }
+#home .np.none .bar { visibility:hidden; }
+
+/* usage: Claude and Codex, what is left of the 5-hour and the weekly allowance */
+.lt { position:absolute; top:0; bottom:0; left:0; width:50%; padding-right:24px; -webkit-box-sizing:border-box; }
+.lt.l2 { left:50%; padding:0 0 0 24px; }
+/* one line per tool: the name (and the reading's age, only when it matters) left; the 5-hour figure right with the week as
+   quiet text; one 3 px bar for the 5 hours under it */
+.lt .h { position:absolute; left:0; top:17px; font-size:17px; line-height:22px; font-weight:600; color:#9aa5b1; white-space:nowrap; }
+.lt.l2 .h { left:24px; }
+.lt .h .ag { margin-left:10px; font-size:15px; font-weight:500; color:#5d6874; }
+.lt .h .ag .ic { position:relative; display:inline-block; left:auto; top:auto; margin:-3px 4px 0 0; vertical-align:middle; width:14px; height:14px; }
+.lt .v { position:absolute; right:24px; top:17px; font-size:17px; line-height:22px; font-weight:600; color:#eceff2; white-space:nowrap; text-align:right; }
+.lt.l2 .v { right:0; }
+.lt .v.lo { color:#f5b544; }
+.lt .v .w { margin-left:10px; font-size:15px; font-weight:500; color:#5d6874; } .lt .v .w.lo { color:#c9a15a; }
+.lt .mt { position:absolute; left:0; right:24px; top:40px; height:3px; border-radius:2px; background:#1c232b; overflow:hidden; }
+.lt.l2 .mt { left:24px; right:0; }
+.lt .mt i { position:absolute; left:0; top:0; bottom:0; width:100%; background:#5d6874; -webkit-transform-origin:0 0; }
+.lt .mt.lo i { background:#f5b544; }
+.lt .u { position:absolute; right:24px; top:8px; font-size:17px; color:#9aa5b1; } .lt.l2 .u { right:0; }
+.lt.dim .v, .lt.dim .mt { opacity:.4; }
+/* a window that has started again since the last reading: not a figure, quiet words and an empty, dim bar */
+.lt .v.nw { color:#5d6874; font-weight:500; } .lt .mt.nw { opacity:.4; }
+.lt.stale .v { color:#9aa5b1; }
+
+/* ================================================================ Music: one player rectangle in every state */
+/* Portrait: the art (256) and, beside it, the words; the progress and the transport end on the art's bottom edge (272);
+   then 32 px of air before the segment (304), the list from 372. Wide art: a 16:9 slot (320 x 180) aligned with the title. */
+#music .player { position:absolute; left:0; right:0; top:0; height:304px; }
+#music .art { position:absolute; left:20px; top:16px; width:256px; height:256px; border-radius:16px; background:#161c23; overflow:hidden; }
+#music .player.artwide .art { width:320px; height:180px; }
+#music .meta { position:absolute; left:300px; right:20px; top:16px; }
+#music .meta .ti { font-size:28px; line-height:34px; font-weight:600; color:#eceff2; height:34px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#music .meta .ar { font-size:20px; line-height:26px; color:#9aa5b1; margin-top:4px; }
+/* where it plays, and the one way to go there on the PC: a line under the artist (icon, name, ↗), not a detached key */
+#music .ytk { position:relative; display:inline-block; height:56px; line-height:56px; margin:2px 0 0 -10px; padding:0 12px 0 40px; border-radius:14px; font-size:17px; color:#9aa5b1; white-space:nowrap; }
+#music .ytk.down { background:#161c23; }
+#music .ytk .ai { position:absolute; left:10px; top:16px; width:24px; height:24px; border-radius:6px; overflow:hidden; }
+#music .ytk .ai img { width:24px; height:24px; display:block; }
+#music .ytk .ex { position:relative; display:inline-block; vertical-align:top; width:16px; height:56px; margin-left:6px; color:#5d6874; }
+#music .ytk .ex .ic { width:16px; height:16px; margin:-8px 0 0 -8px; }
+#music .pos { position:absolute; left:300px; right:20px; top:160px; height:30px; }
+#music .pos .tr { position:absolute; left:0; right:0; top:0; height:4px; border-radius:2px; background:rgba(255,255,255,.12); overflow:hidden; }
+#music.playing .pos .fl { background:#59d493; }
+#music .pos .a, #music .pos .b { position:absolute; top:12px; font-size:15px; line-height:18px; font-weight:600; color:#9aa5b1; } #music .pos .b { right:0; }
+#music .player .tp { left:300px; top:200px; }
+#music .player.artwide .meta, #music .player.artwide .pos, #music .player.artwide .tp, #music .player.artwide .none { left:364px; }
+#music .none { position:absolute; left:300px; right:20px; top:24px; display:none; }
+#music.absent .none { display:block; }
+#music.absent .meta, #music.absent .pos, #music.absent .player .tp { visibility:hidden; }
+#music .none .h { font-size:22px; line-height:28px; font-weight:600; color:#9aa5b1; }
+#music .none .s { margin-top:6px; font-size:17px; line-height:24px; color:#5d6874; }
+#music .none .key { margin-top:20px; }
+#music .mseg { left:20px; right:20px; top:304px; height:56px; }
+#music .mseg .sg { height:56px; line-height:56px; }
+#music .openhd { position:absolute; left:0; right:0; top:304px; height:56px; }
+#music.opened .mseg { visibility:hidden; }
+#music .list { position:absolute; left:0; right:0; top:372px; bottom:0; }
+.openhd .bk { left:20px; top:0; width:56px; height:56px; }
+.openhd .nm { position:absolute; left:92px; right:236px; top:0; font-size:22px; line-height:56px; font-weight:600; color:#eceff2; }
+.openhd .sh { right:156px; top:0; width:56px; height:56px; }
+.openhd .pa { right:20px; top:0; width:120px; height:56px; line-height:56px; text-align:center; font-size:17px; font-weight:600; padding-left:24px; }
+.openhd .pa .pg { position:absolute; left:18px; top:16px; width:24px; height:24px; }
+.openhd .pa .pg .ic { width:24px; height:24px; margin:-12px 0 0 -12px; }
+.song { position:relative; height:64px; margin:0 8px; padding:0 48px 0 80px; border-radius:14px; display:-webkit-flex; -webkit-flex-direction:column; -webkit-justify-content:center; }
+.song .im { position:absolute; left:12px; top:8px; width:48px; height:48px; border-radius:10px; background:#161c23; overflow:hidden; }
+.song .im img { position:absolute; left:0; top:0; width:100%; height:100%; display:block; }
+.song .t { font-size:20px; line-height:26px; color:#eceff2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.song .s { font-size:15px; line-height:20px; color:#9aa5b1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.song.cur .t { color:#59d493; }
+.song .chv { position:absolute; right:12px; top:20px; width:24px; height:24px; color:#5d6874; }
+.song .chv .ic { width:24px; height:24px; margin:-12px 0 0 -12px; }
+.song.noim { padding-left:12px; }
+.mh { padding:20px 20px 8px; font-size:15px; line-height:20px; font-weight:600; color:#9aa5b1; }
+
+/* ================================================================ Desk: one list, grouped by desktop, the PC's own first */
+#desk .list { position:absolute; left:0; right:0; top:0; bottom:0; }
+#desk .ca, #desk .cb { padding:0 12px; }
+.dsec { position:relative; height:56px; margin-top:8px; padding:0 12px; border-radius:14px; }
+.dsec .cap { line-height:56px; }
+.dsec.here .cap { color:#4b8dff; }
+.dsec.go.down { background:#1f2731; }
+.dsec .gt { position:absolute; right:12px; top:16px; width:24px; height:24px; color:#5d6874; }
+.dsec .gt .ic { width:20px; height:20px; margin:-10px 0 0 -10px; }
+.wg { position:relative; }
+.wr { position:relative; height:56px; padding:0 104px 0 52px; border-radius:14px; display:-webkit-flex; -webkit-align-items:center; }
+.wg.notabs .wr { padding-right:16px; }
+.wr .appic { position:absolute; left:12px; top:14px; width:28px; height:28px; border-radius:7px; }
+.wr .appic b { font-size:15px; line-height:28px; }
+.wr .tx { display:block; -webkit-flex:0 1 auto; min-width:0; font-size:20px; color:#eceff2; }
+.wr .tx .t { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:26px; }
+.wr .tx .sq { display:none; font-size:15px; line-height:20px; color:#f5b544; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.wg.sure .wr .tx .sq { display:block; }
+.wr .snd { -webkit-flex:none; width:10px; height:10px; margin-left:12px; border-radius:5px; background:#59d493; } .wr .snd.mu { background:#f16c72; }
+.wr .mn { -webkit-flex:none; position:relative; width:20px; height:20px; margin-left:10px; color:#5d6874; }
+.wr .mn .ic { width:20px; height:20px; margin:-10px 0 0 -10px; }
+.wr .tc { position:absolute; right:0; top:0; width:96px; height:56px; line-height:56px; text-align:center; font-size:17px; font-weight:600; color:#9aa5b1; border-radius:14px; white-space:nowrap; }
+.wr .tc.down { background:#1f2731; }
+.wr .tc.open { color:#eceff2; }
+/* a page count the agent could not open into tabs: plain quiet text, not a control */
+.wr .tc.pg { color:#5d6874; font-weight:500; }
+.wr .hb { position:absolute; top:0; width:56px; height:56px; display:none; }
+.wg.min .wr .tx .t { color:#9aa5b1; }
+.wg.stale .wr .tx .t { color:#9aa5b1; }
+.wg.front .wr:before { content:""; position:absolute; left:0; top:12px; bottom:12px; width:3px; border-radius:2px; background:#4b8dff; }
+.wg.front .wr { padding-right:232px; }
+.wg.front .wr .hb { display:block; }
+.wg.front .wr .hmin { right:64px; } .wg.front .wr .hcls { right:0; }
+.wg.front .wr .tc { right:128px; }
+.wg.front.notabs .wr { padding-right:136px; }
+.wg.one .wr .hcls { display:none; } .wg.one .wr .hmin { right:0; } .wg.one .wr .tc { right:64px; } .wg.front.one .wr { padding-right:168px; } .wg.front.one.notabs .wr { padding-right:72px; }
+.wg .wr .hcls.sure { background:#f5b544; color:#07090b; }
+
+.tabs .row { height:56px; padding-left:64px; font-size:17px; color:#9aa5b1; }
+.tabs .row.sel { color:#eceff2; }
+.tabs .row.sel:before { content:""; position:absolute; left:50px; top:24px; width:8px; height:8px; border-radius:4px; background:#4b8dff; }
+.tabs .row .snd { -webkit-flex:none; width:10px; height:10px; margin-left:12px; border-radius:5px; background:#59d493; } .tabs .row .snd.mu { background:#f16c72; }
+.tabs .row .mk { -webkit-flex:none; width:8px; height:8px; margin-left:12px; border-radius:6px; border:2px solid #9aa5b1; } .tabs .row .mk.done { border-color:#f5b544; background:#f5b544; }
+.dempty { height:56px; line-height:56px; padding:0 12px; font-size:17px; color:#5d6874; }
+
+/* ================================================================ rest: the time, whether he can stay away, the room */
+#rest { position:absolute; left:0; top:0; right:0; bottom:0; background:#000; z-index:20; opacity:0; visibility:hidden; -webkit-transition:opacity .4s, visibility 0s .4s; }
+#rest.on { opacity:1; visibility:visible; -webkit-transition:opacity .4s; }
+
+/* One grid with the rest of the device: everything on one left edge (48), the same type, keys and amber cards as Home and
+   the deck. Fixed places: nothing here depends on whether questions wait; the
+   waiting band has one fixed size (a caption, at most two cards, "N more on Home"). Two compositions, one per state:
+   - a song (#rest.np): the time, date and the work at the top, the band under them, and at the foot the room's row:
+     the art (352) and beside it, as in Music, its title, artist and source, the progress, play / pause and the Room key
+     on the art's bottom line;
+   - no song: one centred group, the time, the date, the work and the Room key, a little above the middle; the band
+     under it (empty, the group stands alone; a question fills the space below it, nothing moves). */
+#restclock { position:absolute; left:0; right:0; top:296px; text-align:center; font-size:128px; line-height:136px; font-weight:500; color:#eceff2; white-space:nowrap; }
+#restdate { position:absolute; left:48px; right:48px; top:436px; text-align:center; font-size:22px; line-height:28px; color:#9aa5b1; }
+#reststat { position:absolute; left:48px; right:48px; top:468px; text-align:center; font-size:20px; line-height:28px; color:#9aa5b1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#restwait { position:absolute; left:104px; right:104px; top:648px; height:232px; overflow:hidden; font-size:20px; text-align:center; }
+#rest.np #restwait { text-align:left; }
+#restwait .rw { height:64px; line-height:64px; margin-bottom:8px; border-radius:20px; background:#3d2c0d; color:#f0dcb4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 20px; }
+#restwait .rw.down { background:#4a3611; }
+#restwait .rw b { color:#eceff2; font-weight:600; }
+#restwait .rw span { font-size:17px; }
+#restwait .fault { color:#9aa5b1; font-size:22px; line-height:28px; }
+#restwait .cap { line-height:28px; margin-bottom:4px; }
+#restwait .more { display:inline-block; vertical-align:top; height:56px; line-height:56px; padding:0 20px; border-radius:14px; color:#f0dcb4; font-size:17px; font-weight:600; }
+#restwait .more.down { background:#1f2731; }
+/* the Room key (the deck's, with its word): the bulb lit in the lights' own colour, "Lights", what is true now */
+#restlight { left:50%; margin-left:-112px; top:536px; width:224px; height:64px; display:none; color:#9aa5b1; }
+#restlight.on { display:block; }
+#restlight .g { position:absolute; left:4px; top:0; width:56px; height:64px; }
+#restlight.lit .g { color:#eceff2; }
+#restlight .t { position:absolute; left:60px; top:0; line-height:64px; font-size:17px; font-weight:600; color:#eceff2; }
+#restlight .s { position:absolute; left:124px; right:16px; top:0; line-height:64px; font-size:17px; color:#9aa5b1; text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#restlight.dead .g { opacity:.3; }
+#restplay { position:absolute; left:48px; right:48px; top:584px; height:352px; display:none; }
+#restplay.on { display:block; }
+#restart { position:absolute; left:0; top:0; width:352px; height:352px; border-radius:16px; overflow:hidden; background:#161c23; }
+#restplay.artwide #restart { width:352px; height:198px; }
+#restart img { position:absolute; left:0; top:0; width:100%; height:100%; display:block; }
+#restwords { position:absolute; left:376px; right:0; top:4px; height:132px; overflow:hidden; }
+#resttitle { font-size:28px; line-height:34px; max-height:68px; font-weight:600; color:#eceff2; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; word-wrap:break-word; }
+#restsub { font-size:20px; line-height:28px; color:#9aa5b1; }
+#restsrc { margin-top:8px; height:20px; font-size:15px; line-height:20px; color:#9aa5b1; }
+#restsrc .si { display:inline-block; vertical-align:top; width:20px; height:20px; margin-right:8px; position:relative; border-radius:5px; overflow:hidden; }
+#restsrc .si img { width:20px; height:20px; display:block; }
+#restpos { position:absolute; left:376px; right:0; top:208px; height:30px; }
+#restpos .tr { position:absolute; left:0; right:0; top:0; height:4px; border-radius:2px; background:rgba(255,255,255,.12); overflow:hidden; }
+#restpos .fl { position:absolute; left:0; top:0; bottom:0; width:100%; background:#9aa5b1; -webkit-transform-origin:0 0; -webkit-transform:scale(0,1); }
+#restpos.playing .fl { background:#59d493; }
+#restpos .a, #restpos .b { position:absolute; top:12px; font-size:15px; line-height:18px; font-weight:600; color:#9aa5b1; } #restpos .b { right:0; }
+#restpp { position:absolute; left:376px; top:280px; width:72px; height:72px; border-radius:36px; background:#eceff2; color:#07090b; }
+#restpp.down { background:#c9cfd6; }
+#restpp.playing { background:#59d493; }
+#restpp .ic { width:32px; height:32px; margin:-16px 0 0 -16px; }
+#rest.np #restclock { left:42px; right:auto; top:72px; text-align:left; } #rest.np #restdate { top:212px; text-align:left; } #rest.np #reststat { top:244px; text-align:left; }
+#rest.np #restwait { left:48px; right:48px; top:312px; }
+#rest.np #restlight { left:auto; right:48px; margin-left:0; width:208px; top:868px; }
+/* at night it is a clock: everything one step quieter, nothing lit but the lights' own colour */
+#rest.night #restclock { color:#9aa5b1; } #rest.night #restdate, #rest.night #reststat { color:#5d6874; } #rest.night #restamb { opacity:.4; }
+#rest.night #resttitle { color:#9aa5b1; } #rest.night #restsub, #rest.night #restsrc, #rest.night #restpos .a, #rest.night #restpos .b { color:#5d6874; }
+#rest.night #restpos .fl { background:#5d6874; }
+#rest.night #restpp { background:#1f2731; color:#9aa5b1; }
+#rest.night #restlight { background:#0a0d10; } #rest.night #restlight .t { color:#9aa5b1; } #rest.night #restlight .s { color:#5d6874; }
+
+/* ================================================================ landscape (1024 x 768): the same frame and the same deck, wider.
+   An orientation query, not a class set by script: the layout changes in the same frame as the viewport. */
+@media (orientation: landscape) {
+  #view { bottom:168px; }
+  #seg { width:330px; }
+  #snd { left:362px; }
+  .sheet { right:auto; width:560px; }
+  #sSound { left:362px; }
+  #sLights { left:auto; right:8px; }
+  #sPick { left:8px; }
+  .sheet .body { max-height:460px; }
+
+  #home .col { right:504px; bottom:8px; }
+  #home .np { left:auto; right:20px; width:464px; top:8px; bottom:auto; height:248px; }
+  #home .lim { left:auto; right:20px; width:464px; top:272px; bottom:auto; height:112px; }
+  #home .np.artwide .art { width:216px; height:122px; } #home .np.artwide .tx, #home .np.artwide .tp, #home .np.artwide .bar { left:232px; }
+  #home .lt { width:100%; bottom:auto; height:56px; } #home .lt.l2 { left:0; top:56px; }
+  #home .lt, #home .lt.l2 { padding:0; } #home .lt.l2 .h, #home .lt.l2 .mt { left:0; } #home .lt .v, #home .lt .u { right:0; } #home .lt .mt { right:0; }
+
+  /* the player column: art 200 and its words; under them the progress across the column, then the transport centred */
+  #music .player { right:auto; width:500px; height:auto; bottom:0; }
+  #music .art { width:200px; height:200px; }
+  #music .player.artwide .art { width:200px; height:112px; }
+  #music .meta, #music .player.artwide .meta { left:244px; right:20px; }
+  #music .pos, #music .player.artwide .pos { left:20px; right:20px; top:248px; }
+  #music .player .tp, #music .player.artwide .tp { left:138px; top:304px; }
+  #music .none, #music .player.artwide .none { left:244px; top:16px; }
+  #music .mseg { left:520px; right:20px; top:8px; }
+  #music .openhd { left:500px; top:8px; }
+  #music .list { left:500px; top:76px; }
+  .openhd .nm { right:216px; }
+
+  #desk .dcols { display:-webkit-flex; -webkit-align-items:flex-start; }
+  #desk .ca, #desk .cb { -webkit-flex:1; min-width:0; }
+
+  /* rest. A song: the time, the work and the band in the left column (48..480); the song in the right column (544..976):
+     the art (280), its words, play / pause and the Room key on one line. No song: one centred group as in portrait. */
+  #restclock { top:152px; } #restdate { top:292px; } #reststat { top:324px; }
+  #restlight { top:384px; }
+  #restwait { left:232px; right:232px; top:480px; }
+  #rest.np #restclock { left:42px; top:136px; } #rest.np #restdate { left:48px; right:544px; top:276px; } #rest.np #reststat { left:48px; right:544px; top:308px; }
+  #rest.np #restwait { left:48px; right:544px; top:392px; }
+  #restplay { left:544px; right:48px; top:136px; height:488px; }
+  #restart { width:232px; height:232px; } #restplay.artwide #restart { width:412px; height:232px; }
+  #restwords { left:0; top:256px; height:96px; }
+  #restpos { left:0; top:368px; }
+  #resttitle { -webkit-line-clamp:1; max-height:34px; white-space:nowrap; text-overflow:ellipsis; display:block; }
+  #restpp { left:0; top:416px; }
+  #rest.np #restlight { left:640px; right:auto; margin-left:0; width:224px; top:556px; }
+}
+.opt .appic { border-radius:8px; } .opt .appic b { font-size:17px; line-height:32px; }

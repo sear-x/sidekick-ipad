@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests the agent's pure decisions (src/agent/Logic.cs) without building the agent or touching Windows.
+       Run:  dotnet run, project tests/logic   (prints PASS/FAIL per rule, exits non-zero on any failure) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/agent/Logic.cs" Link="Logic.cs" />
+  </ItemGroup>
+</Project>

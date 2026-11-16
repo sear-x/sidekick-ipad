@@ -1,0 +1,26 @@
+// Sidekick dock: the row of app buttons on the iPad. Copy this file to config/dock.json (git-ignored), edit it,
+// then run  scripts\agent.ps1 restart.
+// A tap goes to the app if a window of it is open (on any desktop), and opens it if not.
+//   label        what the button is called
+//   appId        the Start-menu app to open. List yours with PowerShell:  Get-StartApps
+//   edgeProfile  instead of appId: opens a new Edge window in that profile folder ("Default", "Profile 2", ...)
+//   match        how to recognise an already-open window: a pattern tested against "process|window title".
+//                Leave it out and the button always opens a new one.
+//   url          with edgeProfile: a button that opens this one address in that profile (here: a new ChatGPT chat)
+//   multi        true where several windows of it are normal (a terminal, a file window): a long press offers "open another".
+//   under        the label of another button: this one has no button of its own and is offered by that button's long press
+//                (Windows Terminal under PowerShell).
+// A touch on the button of the app already in front minimises it.
+// Edge profile buttons are named after the profiles as Edge itself names them; the labels below are only a fallback.
+// The iPad can only ask for an entry by its position in this list. Nothing else can be started from it.
+[
+  { "label": "Claude",           "appId": "Claude_pzs8sxrjxfjjc!Claude",                   "match": "^claude\\|" },
+  { "label": "ChatGPT",          "appId": "OpenAI.Codex_2p2nqsd0c76g0!App",                "match": "^(chatgpt|codex)[^|]*\\|" },
+  { "label": "New chat",         "edgeProfile": "Default", "url": "https://chatgpt.com/" },
+  { "label": "PowerShell",       "appId": "Microsoft.PowerShell_8wekyb3d8bbwe!App",        "match": "^(pwsh|powershell)\\||^windowsterminal\\|.*PowerShell", "multi": true },
+  { "label": "Windows Terminal", "appId": "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App",   "match": "^windowsterminal\\|(?!.*PowerShell)", "multi": true, "under": "PowerShell" },
+  { "label": "Files",            "appId": "Microsoft.Windows.Explorer",                    "match": "^explorer\\|", "multi": true },
+  { "label": "Notepad",          "appId": "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App",    "match": "^notepad\\|", "multi": true },
+  { "label": "Edge · Personal",  "edgeProfile": "Default" },
+  { "label": "Edge · Work",      "edgeProfile": "Profile 2" }
+]

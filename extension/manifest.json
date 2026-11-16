@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Sidekick",
+  "version": "1.4.1",
+  "description": "Connects Edge to the Sidekick agent on this PC (127.0.0.1 only). ChatGPT: whether an answer is being generated (no conversation content). YouTube Music: your picks, playlists and queue (titles and art only) and playing what you choose on the iPad.",
+  "content_scripts": [
+    { "matches": ["https://chatgpt.com/*"], "js": ["content.js"], "run_at": "document_idle" },
+    { "matches": ["https://music.youtube.com/*"], "js": ["ytm-main.js"], "run_at": "document_idle", "world": "MAIN" },
+    { "matches": ["https://music.youtube.com/*"], "js": ["ytm.js"], "run_at": "document_idle" }
+  ],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Sidekick" },
+  "permissions": ["storage", "webRequest", "alarms"],
+  "host_permissions": ["http://127.0.0.1:5757/*", "https://chatgpt.com/*", "https://music.youtube.com/*"]
+}

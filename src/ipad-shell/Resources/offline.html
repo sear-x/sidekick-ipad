@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<!-- Shown by the shell when the PC's page cannot be loaded (iPad started first, PC off or away).
+     It is the same rest screen the PC's page shows, so the device looks like one thing in every state. -->
+<style>
+  html, body { margin:0; height:100%; background:#000; font-family:"Avenir Next","Helvetica Neue",Helvetica,sans-serif;
+    -webkit-user-select:none; -webkit-touch-callout:none; overflow:hidden; }
+  #clock { position:absolute; left:0; right:0; top:50%; margin-top:-150px; text-align:center; font-family:"DIN Condensed","DIN Alternate","Avenir Next",sans-serif;
+    font-weight:bold; font-size:250px; line-height:260px; color:#e6eaee; letter-spacing:2px; }
+  #date, #note { position:absolute; left:0; right:0; text-align:center; font-size:12px; font-weight:600; letter-spacing:2px; text-transform:uppercase; }
+  #date { top:50%; margin-top:112px; font-size:14px; color:#9aa5b0; }
+  #note { bottom:52px; color:#f0b44c; }
+</style>
+</head>
+<body>
+<div id="clock"></div>
+<div id="date"></div>
+<div id="note">PC not reachable</div>
+<script>
+(function () {
+  var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function two(n) { return n < 10 ? '0' + n : '' + n; }
+  function tick() {
+    var d = new Date();
+    document.getElementById('clock').innerHTML = two(d.getHours()) + ':' + two(d.getMinutes());
+    document.getElementById('date').innerHTML = DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
+  }
+  tick(); setInterval(tick, 5000);
+  document.addEventListener('touchmove', function (e) { e.preventDefault(); }, false);
+})();
+</script>
+</body>
+</html>
