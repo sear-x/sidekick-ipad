@@ -63,9 +63,7 @@ The design and the reasons behind it: [`docs/DESIGN.md`](docs/DESIGN.md).
 
 In daily use on one desk. This is the fourth design generation, built in November 2026.
 
-Sidekick was built with AI coding agents, mainly Claude Code. I decided what it should do, used each version on the iPad every day and judged what had to change; the agents wrote, tested and reviewed the code.
-
-This repository is the public edition: the source, tests, design note and screenshots, published with a fresh history. The day-to-day development record stays private.
+This repository is the public edition: the source, tests, design note and screenshots, published with a clean history. The day-to-day development record stays private.
 
 ## Running it
 
