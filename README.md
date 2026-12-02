@@ -1,84 +1,78 @@
 # Sidekick
 
-**A 2012 iPad mini, turned into a calm control surface for one Windows desk.**
-
-Sidekick stands beside the keyboard and takes the small, constant interruptions off the main screen: which AI job needs an answer, what is playing, which window you were in, the room's lights, the microphone before a call. One touch each, without leaving what you are doing.
+A 2012 first-generation iPad mini (`iOS 8.4.1`) repurposed into a local-only, fixed-layout desk control surface for a Windows 11 workstation.
 
 <p align="center">
-  <img src="docs/images/home.png" width="19%" alt="Home: what needs you, the player, what is left of the AI allowance">
-  <img src="docs/images/music.png" width="19%" alt="Music: YouTube Music's player and queue">
-  <img src="docs/images/desk.png" width="19%" alt="Desk: every desktop's windows in one list">
-  <img src="docs/images/lights.png" width="19%" alt="Lights: room switch, brightness, warm white, colour, each light">
-  <img src="docs/images/rest.png" width="19%" alt="Rest: the time, the work, the song">
+  <img src="docs/images/home.png" width="19%" alt="Home: active prompts, media player, and quota status">
+  <img src="docs/images/music.png" width="19%" alt="Music: YouTube Music artwork and queue">
+  <img src="docs/images/desk.png" width="19%" alt="Desk: virtual desktops and open windows">
+  <img src="docs/images/lights.png" width="19%" alt="Lights: room toggle, brightness, warmth, and colour controls">
+  <img src="docs/images/rest.png" width="19%" alt="Rest: ambient clock, work summary, and active track">
 </p>
-<p align="center"><sub>Real screenshots from the device (768 × 1024). The jobs and the chat on Home are made-up test data; rows that showed private window titles were removed from Home, Desk and Lights.</sub></p>
+<p align="center"><sub>Captured directly on device (768 x 1024). Sample prompts on Home are synthetic test fixtures and private window titles were removed from Home, Desk, and Lights.</sub></p>
 
-## One instrument
+Sidekick offloads constant desktop context switches—pending CLI prompts, media playback, virtual desktop navigation, lighting controls, and microphone mute state—onto a dedicated touch panel beside the keyboard.
 
-Content sits on the screen; only what you touch is a key, and every key is the same object. The colour of the song that is playing washes the top of the screen on every page, dims when you pause and fades out when you stop. Amber means something wants you, blue is where you are, green is sound now, red is muted.
+## Surface Views
 
-**Home — what wants you, and what is playing.** Claude Code sessions that ask a question (amber), ChatGPT answers that finished while you were elsewhere, Codex jobs, downloads and devices: each a touch away from the exact session or tab, nested Claude sessions included. "Back to" offers the two places you just left. The player is the page's main object; under it, one quiet line each for what is left of the Claude and Codex allowance, and when it comes back if it runs low.
+- **Home:** Surfaces items requesting attention (pending Claude Code prompts, completed ChatGPT responses, Codex jobs, downloads, and connected devices) above the primary media player and concise session allowance indicators. Includes quick-jump `Back to` targets for your two most recent windows.
+- **Music:** Displays YouTube Music's own artwork, playback controls, queue, picks, and playlists directly inside the app without reloading tabs or stealing desktop focus.
+- **Desk:** Lists every virtual desktop in Windows order with live app icons (including distinct web-app favicons), active browser tab titles, one-touch window focus, Minimize, and two-step Close.
+- **Persistent Footer Deck:** Pinned app dock (focus/restore/minimize, or long-press for per-app window picker), Show Desktop, view switcher (`Home`, `Music`, `Desk`), volume slider / output + microphone selector (highlighting mic active or muted state), and `Lights` toggle.
+- **Lights:** Local LAN UDP controller for WiZ bulbs remembering prior room states, brightness, warm-to-cold temperature, continuous colour hue, and per-bulb switches with hardware confirmation.
+- **Rest:** Low-glare ambient display when idle or while music plays—showing time, work summary, and track artwork tinted by album colour.
 
-**Music — YouTube Music, properly.** The app's own artwork in its own shape, the queue, your picks and your playlists, with Play and Shuffle. One touch plays inside the app without a reload. Going to YouTube Music on the PC is one explicit line under the artist; touching the player never moves the PC.
+## Engineering Guarantees
 
-**Desk — every window, by desktop.** One list, desktops in their real order, the one the PC is on marked in place. A window is its app's real icon (a web app shows its own icon, not the browser's) and the tab you were reading; touch it to go there, touch a desktop's heading to switch to it. The window in front carries Minimise and a two-touch Close.
+- **Zero Layout Shift Under Touch:** Regions occupy locked per-orientation coordinates; rows update in place and defer reordering while fingers touch or scroll a list.
+- **Stale-Action Rejection:** Every interactive payload carries generation IDs issued by the PC agent so outdated taps against closed windows or changing tracks are safely ignored, and album art is shown only when verified for the active song.
+- **Self-Healing Connection:** Agent auto-starts at Windows sign-in, restarts if stopped, repairs dropped Wi-Fi SSH tunnels, and brings the iPad shell forward upon wake/reconnect.
+- **Local-Only Boundary:** Nothing listens beyond `127.0.0.1`; iPad traffic crosses an SSH reverse tunnel using key authentication and a pinned host key. HTTP/WebSocket handlers validate `Host`, `Origin`, `Sec-Fetch-Site`, and pinned extension IDs.
+- **Non-Intrusive Verification:** Headless browser suites run the ES5 UI against a simulated agent; hardware window-focus tests run only behind an explicit safety gate (`gui-gate.mjs`) that aborts immediately on local input.
 
-**The deck, always at the foot:** your apps (a touch opens, brings back the window you last used, or minimises the one in front; a long press lists its windows or a new one), Show desktop, Home · Music · Desk, the sound key (drag for volume, touch for outputs and the microphone; the microphone itself appears there while a call uses it or it is muted), and the room's lights.
-
-**Lights.** The room switch remembers which lights were on and brings back exactly those. Brightness, Warm with a warm-to-cold strip, a continuous colour strip, and each light with its own switch and brightness. Off means off: only a switch turns lights on. Local network only; every change is confirmed by the bulbs.
-
-**Rest.** When the PC sleeps or you step away, the iPad becomes a clock that says whether you can stay away (what is working, what finished, what needs you) and, while music plays, shows the song large in the middle of the room, in its colour.
-
-## Built to be trusted
-
-- **Nothing moves under a finger.** Every region has one fixed rectangle per orientation; lists are updated in place, row by row, and wait while you touch or scroll them. A press lights the control itself, not a coloured slab.
-- **No stale actions.** Every touch names the window, tab or track it was drawn for, by numbers the PC issued; the PC checks again and refuses if anything changed. A picture is shown only when it is known to belong to the song on screen.
-- **It comes back by itself.** The agent starts at sign-in and a scheduled check restarts it within five minutes if it ever stops; the PC brings the iPad shell to the front whenever the tunnel connects, including after the PC wakes.
-- **Tested without disturbing you.** A simulated PC and a headless browser run the page through real sequences (minimise then restore, a song change while art loads, rows arriving under a finger); tests that must move real windows run only when you have agreed to that run, and stop if you touch the PC.
-- **Local only.** Nothing listens beyond `127.0.0.1`; the iPad reaches the PC through an SSH tunnel with key authentication and a pinned host key. Web pages cannot reach the agent: it checks `Host`, `Origin` and `Sec-Fetch-Site`, and accepts the browser extension only by its pinned id.
-
-## How it works
+## Architecture
 
 ```
- iPad mini 1 (iOS 8.4.1)                       Windows PC
- ┌────────────────────────────┐  SSH reverse   ┌───────────────────────────────────────────┐
- │ native shell (Objective-C, │ ◄───tunnel──── │ Sidekick agent (C#, .NET 10)              │
- │ UIWebView): full screen,   │   key auth     │ 127.0.0.1:5757  HTTP + WebSocket          │
- │ stays awake, starts at     │                │  · media sessions (Windows GSMTC)         │
- │ boot                       │                │  · windows, tabs, desktops (UI Automation)│
- │ the page: HTML/CSS/ES5     │                │  · sound, outputs, microphone (Core Audio)│
- └────────────────────────────┘                │  · WiZ lights (UDP, LAN only)             │
-                                               │  · Claude Code hooks, Codex sessions      │
-              Edge extension ── WebSocket ──►  │  · ChatGPT + YouTube Music (extension)    │
-                                               └───────────────────────────────────────────┘
+ iPad mini 1 (iOS 8.4.1)                       Windows 11 Workstation
+ +----------------------------+  SSH reverse   +------------------------------------------+
+ | Objective-C UIWebView      | <---tunnel---- | Sidekick Agent (C#, .NET 10)             |
+ | shell: fullscreen, awake,  |   key auth     | 127.0.0.1:5757  HTTP + WebSocket         |
+ | launch on boot             |                |  - Media sessions (Windows GSMTC)        |
+ |                            |                |  - Windows, tabs, desktops (UI Automation)
+ | UI: HTML / CSS / plain ES5 |                |  - Audio volume, outputs, mic (CoreAudio)|
+ +----------------------------+                |  - WiZ lighting (UDP, LAN only)          |
+                                               |  - Claude Code hooks, Codex sessions     |
+           Edge Extension ----- WebSocket ---> |  - ChatGPT timing & YouTube Music bridge |
+                                               +------------------------------------------+
 ```
 
-- **The agent** ([`src/agent`](src/agent)) owns every capability and serves the page. It keeps the tunnel up and repairs it when the Wi-Fi drops.
-- **The iPad** ([`src/ipad-shell`](src/ipad-shell), [`src/agent/wwwroot`](src/agent/wwwroot)) runs a small native shell around one page in plain ES5: an A5 CPU, 512 MB and iOS 8's WebKit mean no CSS variables, no grid, no modern JavaScript, and every interaction still has to feel instant. The page measures itself on the device: a geometry audit of every state, and a probe that proves the layout does not shift over time.
-- **The Edge extension** ([`extension`](extension)) tells the agent when a ChatGPT answer is being written (from network timing, never the content) and reads YouTube Music's own queue, picks and playlists.
+| Component | Path | Notes |
+|---|---|---|
+| Windows Agent | [`src/agent`](src/agent) | C# .NET 10 daemon owning Windows APIs, LAN bulbs, and tunnel supervision |
+| iPad Native Shell & Web UI | [`src/ipad-shell`](src/ipad-shell), [`src/agent/wwwroot`](src/agent/wwwroot) | Minimal Objective-C host + pure ES5 frontend built for iOS 8 WebKit / 512 MB A5 RAM with on-device geometry self-audits |
+| Edge Browser Extension | [`extension`](extension) | Reports ChatGPT response completion timing (never prompt content) and YouTube Music queue/playlists |
+| Usage Logger & Design Doc | [`src/usagelog`](src/usagelog), [`docs/DESIGN.md`](docs/DESIGN.md) | Session telemetry helper and full architectural rationale |
 
-The design and the reasons behind it: [`docs/DESIGN.md`](docs/DESIGN.md).
+## Requirements and Setup
+
+Built for a dedicated Windows 11 desk and jailbroken first-generation iPad mini (`iOS 8.4.1`, [Theos](https://theos.dev) toolchain):
+
+1. **Prerequisites:** Windows 11 with `.NET 10 SDK`, `Node.js`, Microsoft Edge, and an SSH-accessible iOS 8.4.1 device.
+2. **Configuration:** Copy `config/dock.example.json` to `config/dock.json` and configure pinned apps. Set environment variables `SIDEKICK_IPAD` (host/IP), `SIDEKICK_IPAD_MAC` (for DHCP recovery), and `SIDEKICK_ROOM` (WiZ room name).
+3. **Windows Agent:** Manage via `scripts\agent.ps1 restart | status` (and `autostart-on` / `autostart-off` for sign-in scheduling).
+4. **iPad Shell:** Authorize keys with `scripts/install-ipad-key.ps1`, then build and deploy via `scripts/ipad-shell.sh build | install | launch`.
+5. **Edge Extension:** Load `extension/` unpacked in Microsoft Edge (see [`extension/README.md`](extension/README.md)).
+
+### Verification
+
+```bash
+dotnet run --project tests/logic          # Pure agent decision logic suite (210 checks)
+node scripts/dev/page-test.mjs            # Headless ES5 UI suite against simulated PC agent
+node scripts/dev/gui-gate.test.mjs        # Safety gate preventing GUI tests during active user input
+```
+
+See [`scripts/dev/README.md`](scripts/dev/README.md) for device capture and gated desktop integration scripts.
 
 ## Status
 
-In daily use on one desk. This is the fourth design generation, built in November 2026.
-
-This repository is the public edition: the source, tests, design note and screenshots, published with a clean history. The day-to-day development record stays private.
-
-## Running it
-
-Sidekick is built for one specific iPad and PC; it is not a package to install as-is. What it needs: Windows 11 with the .NET 10 SDK and Node.js, Microsoft Edge, and a first-generation iPad mini that can run a native shell over SSH (it uses a jailbroken iOS 8.4.1 and a [Theos](https://theos.dev) build).
-
-- **Configure:** copy `config/dock.example.json` to `config/dock.json` and list your apps. Tell the agent where the iPad is with `SIDEKICK_IPAD` (its address) and, optionally, `SIDEKICK_IPAD_MAC` so it can find the iPad again when DHCP moves it; `SIDEKICK_ROOM` picks the WiZ room.
-- **Agent:** `scripts\agent.ps1 restart | status`; `autostart-on` starts it at sign-in and keeps it running (`autostart-off` undoes both).
-- **iPad:** `scripts/install-ipad-key.ps1` authorises the PC's key; `scripts/ipad-shell.sh build | install | launch` builds and installs the shell.
-- **Extension:** load `extension/` unpacked in Edge (see [`extension/README.md`](extension/README.md)).
-- **Checks** (see [`scripts/dev/README.md`](scripts/dev/README.md)):
-
-  ```
-  dotnet run --project tests/logic          # the agent's pure decisions
-  node scripts/dev/page-test.mjs            # the page, headless, against a simulated PC
-  node scripts/dev/gui-gate.test.mjs        # the gate that keeps GUI suites off a PC in use
-  ```
-
-  The real-PC GUI suites and the on-device picture script are there too; they run only with explicit agreement.
+Fourth design generation in daily workstation use. Published as a clean public source release (`src/`, tests, screenshots, and [`docs/DESIGN.md`](docs/DESIGN.md)).
