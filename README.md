@@ -75,4 +75,4 @@ See [`scripts/dev/README.md`](scripts/dev/README.md) for device capture and gate
 
 ## Status
 
-Fourth design generation in daily workstation use. Published as a clean public source release (`src/`, tests, screenshots, and [`docs/DESIGN.md`](docs/DESIGN.md)).
+Fourth design generation, built and verified on a Windows 11 desk and 2012 iPad mini. Published as a clean public source release (`src/`, tests, screenshots, and [`docs/DESIGN.md`](docs/DESIGN.md)).
